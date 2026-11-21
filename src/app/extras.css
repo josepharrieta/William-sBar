@@ -1,0 +1,12 @@
+/* Lo propio del sistema (no viene del <style> del prototipo, que recibía esto como propiedades). */
+:root {
+  --accent: #e5a85f;
+  /* FOTO DEL BAR: guarde la imagen en public/fondo-bar.jpg y cambie la línea de abajo por
+     --bg-image: url(/fondo-bar.jpg);   (el oscurecido del prototipo se aplica encima solo) */
+  --bg-image: none;
+}
+
+/* Con movimiento reducido el prototipo deja la capa de la botella opaca encima de todo; aquí se oculta. */
+@media (prefers-reduced-motion: reduce) {
+  .ov { display: none; }
+}

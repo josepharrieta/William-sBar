@@ -1,4 +1,5 @@
-// Marcador de la fase 0; la fase 1 lo reemplaza por el login del prototipo.
+import { BarApp } from "@/components/BarApp";
+
 export default function Home() {
-  return <h1>William&apos;s Bar</h1>;
+  return <BarApp />;
 }
