@@ -1,0 +1,10 @@
+rules_version = '2';
+// Fase 0: todo negado. La fase 3 agrega las lecturas por rol; las escrituras
+// desde el navegador quedan negadas para siempre (solo el servidor escribe).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

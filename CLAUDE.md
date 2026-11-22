@@ -1,0 +1,93 @@
+# William's Bar — reglas de trabajo
+
+Sistema real de un bar (inventario, cuentas de clientes, ganancias, reportes, usuarios), usado a la vez por varios empleados y administradores.
+
+**Fuentes de verdad (leerlas completas antes de cada fase):**
+- `docs/PLAN.md` — plan aprobado por el dueño: stack, datos, reglas de negocio, seguridad, concurrencia, fases.
+- `design/Main.dc.html` — prototipo y fuente de verdad visual. Su bloque `<style>` y su lógica de pantallas se copian tal cual.
+
+Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños ni reglas.**
+
+## Reglas que no se negocian
+
+1. TypeScript en modo estricto, Next.js App Router, Firebase (Auth + Firestore), Vercel. Sin Cloud Functions.
+2. **Toda escritura de datos pasa por rutas de servidor (Firebase Admin SDK) dentro de transacciones.** Las reglas de Firestore niegan toda escritura desde el navegador. El navegador solo lee en tiempo real.
+3. Cada ruta de servidor, en este orden: verifica token → verifica rol → verifica que el usuario siga activo → valida la entrada con Zod → ejecuta la transacción → escribe `auditLog`.
+4. No se vende un producto sin existencias ni se anota en una cuenta cerrada. Se decide **dentro** de la transacción, nunca en la pantalla.
+5. Empleado = solo Clientes. Inventario, Ganancias, Reportes y Usuarios son solo de administrador: en pantalla, en rutas de servidor **y** en reglas de Firestore.
+6. **Ningún secreto en el repositorio.** La llave de servicio de Firebase vive solo en variables de entorno de Vercel (y en `.env.local`, ignorado por git, en local). Mantener `.env.example` sin valores reales.
+7. Ocultar una pestaña no protege nada: la seguridad vive en servidor y reglas.
+
+## Forma de trabajo
+
+- Fases 0–9 del plan, **en orden**, una rama (`fase-N-nombre`) y un pull request por fase. Nunca trabajar directo en `main`.
+- En cada fase: **primero las pruebas** (Vitest, emulador de Firebase, Playwright), luego el código. Si algo falla, no se avanza.
+- Cada regla de negocio del plan lleva su prueba.
+- Al cerrar una fase: detenerse y entregar resumen corto (qué se hizo, qué se probó, qué quedó pendiente). **Esperar aprobación del dueño antes de la siguiente fase.**
+- `npm audit` en cada fase. Sin paquetes innecesarios. Gestor de paquetes: **npm**.
+- No hacer commit de `.env*`, llaves, ni credenciales. Commits solo cuando el dueño lo pida o al cerrar fase en su rama.
+
+## Comandos
+
+- `npm run emulators` — emulador de Auth (9099) y Firestore (8080) con el proyecto `demo-williams-bar`; luego `npm run dev`. Las variables del emulador están en `.env.development` (sin secretos).
+- `npm test` — typecheck + lint + unitarias + integración (emulador) + e2e. Debe pasar completo antes de cerrar una fase.
+- Por separado: `test:unit`, `test:integration` (levanta el emulador solo), `test:e2e` (Playwright, Chromium).
+- Estructura: `src/app` (páginas y rutas), `src/lib` (código compartido), `src/server` (solo servidor: Admin SDK), `tests/{unit,integration,e2e}`.
+- `overrides` en `package.json` fuerza `@grpc/grpc-js` ≥1.14.7 (el SDK de navegador de Firebase fija una versión vulnerable). Revisar al actualizar `firebase`.
+
+## Stack
+
+| Pieza | Elección |
+|---|---|
+| UI | React + CSS propio copiado del prototipo (sin librerías de componentes) |
+| Fuentes | Bricolage Grotesque (títulos) e Inter (texto) con `next/font` |
+| Auth | Firebase Authentication; usuario → `usuario@williamsbar.internal`; clave mínimo 8 caracteres |
+| Roles | Custom claims en el token, puestos solo por el servidor; nadie cambia su propio rol |
+| BD | Cloud Firestore (suscripciones en tiempo real + transacciones) |
+| Servidor | Rutas de Next.js con Firebase Admin SDK |
+| Validación | Zod en cada dato que entra al servidor |
+| Pruebas | Vitest, emulador de Firebase, Playwright (flujos con dos sesiones a la vez) |
+| Exportes | pdf-lib (PDF), ExcelJS (Excel), generados en el servidor |
+
+## Modelo de datos (separado por quién lo lee)
+
+- Admin y empleados leen: `products`, `accounts`, `accounts/{id}/items`, `accounts/{id}/payments`.
+- **Solo admin**: `productCosts`, `ledger`, `expenses`, `shifts`, `settings/app`, `auditLog`, y `users` (cada quien lee el suyo).
+- Los costos y el dinero **nunca** van en documentos que lean empleados (las reglas no ocultan campos sueltos).
+- Cerveza/refresco/comida: existencias en unidades enteras (cajas = unidades ÷ unidades por caja; 24 por caja en cerveza y refresco).
+- Licor: **un solo producto** con botellas; existencias en **mililitros**; cada licor tiene tamaño de botella, ml del trago pequeño y ml del grande. La pantalla muestra botellas. Trago pequeño ₡1.500, grande ₡2.000.
+- Precios base: cerveza ₡1.300, refresco ₡1.000, comida ₡2.000.
+- Cada consumo congela precio y costo del momento. Cada venta y pago guarda el **día de trabajo** (hora de corte, hora de Costa Rica).
+- Ganancias y Reportes se calculan desde `ledger`, nunca desde las cuentas. Borrar una cuenta no cambia ingresos. Las cuentas no se borran de la base.
+- Todas las fechas las pone el servidor.
+
+## Reglas de negocio (cada una con prueba)
+
+- **Inventario:** estados Disponible / Bajo (≤5 unidades; ≤3 en comidas) / Agotado. Sumar/restar 1, sumar caja, escribir conteo físico, crear productos, cambiar precios. Catálogo inicial: 11 cervezas, 6 licores, 6 refrescos, 7 comidas, todo en 0.
+- **Clientes:** cuenta con nombre (puede repetirse otro día; se distingue por fecha/hora y quién abrió). Anotar rebaja existencias en la misma transacción; sin existencias → rechazo y "Agotado". Quitar devuelve existencias. Pago: vacío = todo lo que debe; con monto = esa parte; nunca más que el saldo (validado en la transacción). Cerrar cobra el pendiente. Cerrada no admite consumos; se puede reabrir. Eliminar con confirmación en dos pasos y los pagos quedan en `ledger`. Las cerradas y pagadas dejan de mostrarse al cambiar el día de trabajo; las abiertas o con saldo siguen.
+- **Ganancias (día/mes):** ingresos = pagos del período; costos de compra = costo de lo vendido (caja de cerveza ₡20.000 ÷ 24; licor según costo de botella y ml del trago); gastos fijos del mes (alquiler, luz, agua, internet; en vista diaria la parte del día); empleados a ₡1.800/hora (editable); otros gastos. **Neta = ingresos − costos − gastos.**
+- **Reportes:** mismo detalle que Ganancias, exportable a PDF y Excel; totales iguales a la pantalla.
+- **Usuarios:** crear (nombre, usuario, clave, rol), cambiar clave, cambiar rol, eliminar con confirmación. Varios admins permitidos; nadie se elimina a sí mismo; siempre queda al menos un admin. Eliminado = desactivado en Firebase + sesiones revocadas al instante.
+
+## Concurrencia
+
+- Cada operación de venta es una transacción atómica. Dos pedidos de la última unidad → uno pasa, otro recibe "Agotado".
+- Las operaciones llevan el **id** de la cuenta (no el nombre) y una **llave de idempotencia**; repetida = no se aplica dos veces.
+- Cuenta cerrada por otro mientras se anota → rechazo con aviso "La cuenta ya se cerró".
+- Sin internet → mostrar "Sin conexión" y bloquear ventas y pagos. No se encolan ventas.
+
+## Seguridad
+
+- Reglas de Firestore: toda escritura negada; lectura según rol y solo usuarios activos. Se prueban en el emulador con casos de ataque: empleado leyendo `ledger`, empleado escribiendo `products`, sin sesión leyendo cuentas, usuario desactivado con token viejo.
+- Primer administrador: **solo** por script local (`scripts/`), nunca por pantalla. La pantalla "Crear administrador" del prototipo NO existe.
+- App Check, CSP/HSTS/X-Frame-Options, solo HTTPS, límite de peticiones por usuario, `auditLog` de toda venta/pago/cierre/eliminación/cambio de usuario, cierre de sesión por inactividad (fase 8).
+
+## Diseño: igual al prototipo
+
+- Copiar **valores exactos** (CSS, colores, tiempos, curvas, SVG). No redondear, no "mejorar".
+- Bloque `<style>` del prototipo → CSS global (`.glass`, `.btn`, `.pill`, `.chip`, `.inp`, `.pick`, `.ccard`, `.rr`, keyframes, etc.). Acento `#e5a85f`, texto `#f7efe6`, fondo `#0b0806`, tres orbes animadas.
+- Animaciones: tarjeta de login, botella que se destapa ("¡Pura vida!"), tapa que se cierra ("¡Hasta luego!"), entrada escalonada al cambiar pestaña/categoría (`swapA`/`swapB`), brillo al pasar el mouse, `prefers-reduced-motion`.
+- Pestañas en este orden: Inventario, Clientes, Ganancias, Reportes, Usuarios. Textos en español, los mismos del prototipo.
+- Dejar lista la capa de foto de fondo (el dueño la entrega después). Botones y campos reales; funciona en teléfono.
+- **Único cambio permitido** respecto al prototipo: login contra Firebase; licores anotados como trago pequeño/grande (un producto por licor); productos agotados no anotables; avisos nuevos ("Agotado", "Sin conexión", "La cuenta ya se cerró").
+- El prototipo hace en el navegador cosas que aquí van al servidor (hash de clave, localStorage, PDF/Excel manual, creación del admin): no se copian, se reemplazan por lo que dice el plan.
