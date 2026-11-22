@@ -16,7 +16,8 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "firebase emulators:exec --only firestore,auth --project demo-williams-bar \"vitest run tests/integration\"",
     "test:e2e": "playwright test",
-    "test": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run test:e2e"
+    "test": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run test:e2e",
+    "design:css": "node scripts/gen-css.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
