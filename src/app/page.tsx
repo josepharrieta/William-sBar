@@ -1,5 +1,5 @@
-import { BarApp } from "@/components/BarApp";
+import { LoginScreen } from "@/components/LoginScreen";
 
 export default function Home() {
-  return <BarApp />;
+  return <LoginScreen />;
 }
