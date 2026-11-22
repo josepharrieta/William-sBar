@@ -31,7 +31,10 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 
 - `npm run emulators` — emulador de Auth (9099) y Firestore (8080) con el proyecto `demo-williams-bar`; luego `npm run dev`. Las variables del emulador están en `.env.development` (sin secretos).
 - `npm test` — typecheck + lint + unitarias + integración (emulador) + e2e. Debe pasar completo antes de cerrar una fase.
-- Por separado: `test:unit`, `test:integration` (levanta el emulador solo), `test:e2e` (Playwright, Chromium).
+- Por separado: `test:unit`, `test:integration` y `test:e2e` (Playwright, Chromium; ambos levantan el emulador solos con `emulators:exec`, no los corra sin él). Las pruebas comparten emulador: un solo worker.
+- `npm run admin:crear -- --name "Nombre" --user usuario` — crea el primer administrador (una sola vez; pide la clave oculta; en proyecto real exige escribir el ID para confirmar). Lee `.env.local`.
+- Local con datos: `npm run emulators` en una terminal y `npm run dev` en otra; crear usuarios de prueba con `admin:crear` apuntando al emulador (`FIRESTORE_EMULATOR_HOST` y `FIREBASE_AUTH_EMULATOR_HOST` definidos).
+- Las variables `NEXT_PUBLIC_*` se incluyen **al compilar**: en Vercel deben existir antes del build.
 - Estructura: `src/app` (páginas y rutas), `src/lib` (código compartido), `src/server` (solo servidor: Admin SDK), `tests/{unit,integration,e2e}`.
 - `overrides` en `package.json` fuerza `@grpc/grpc-js` ≥1.14.7 (el SDK de navegador de Firebase fija una versión vulnerable). Revisar al actualizar `firebase`.
 
@@ -69,6 +72,16 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - **Reportes:** mismo detalle que Ganancias, exportable a PDF y Excel; totales iguales a la pantalla.
 - **Usuarios:** crear (nombre, usuario, clave, rol), cambiar clave, cambiar rol, eliminar con confirmación. Varios admins permitidos; nadie se elimina a sí mismo; siempre queda al menos un admin. Eliminado = desactivado en Firebase + sesiones revocadas al instante.
 
+## Usuarios y sesiones (fase 2, ya implementado)
+
+- Rutas: `GET /api/me` (cualquier activo), `GET/POST /api/users`, `PATCH/DELETE /api/users/[uid]` (solo admin). Todas con `route()` de `src/server/route.ts`: token (verificado con revocación) → documento `users/{uid}` activo → **rol del documento, no del token** → Zod → transacción.
+- Usuario: 3–30 caracteres `[a-z0-9._-]`, en minúsculas; clave 8–128. Cuenta de Auth `usuario@williamsbar.internal`, claim `{role}`, documento `users/{uid}` `{name, username, role, active, createdAt}`.
+- "Eliminar" = `active:false` + cuenta desactivada + sesiones revocadas; el usuario queda reservado (no se puede recrear el mismo usuario).
+- Nadie cambia su propio rol ni se elimina a sí mismo. La comprobación "el actor sigue siendo admin activo" se repite **dentro** de la transacción (dos admins que se eliminan a la vez: solo uno pasa).
+- Cambiar rol o clave de otra persona revoca sus sesiones (vuelve a entrar). La clave nunca se guarda ni va a `auditLog`.
+- Cliente: `AuthProvider` (Firebase Auth, sesión de pestaña `browserSessionPersistence`) comprueba `/api/me` cada 10 s y ante cualquier 401 cierra la sesión. Pantallas en `src/app/(app)/*`; la guardia por rol del layout es solo comodidad, la protección real es servidor + reglas (fase 3).
+- Las pruebas de ruta usan tokens reales del emulador (`tests/helpers/emulator.ts`).
+
 ## Concurrencia
 
 - Cada operación de venta es una transacción atómica. Dos pedidos de la última unidad → uno pasa, otro recibe "Agotado".
@@ -94,5 +107,5 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - **Estilos en línea del prototipo:** se pegan tal cual con `s("...")` (`src/lib/style.ts`) en vez de retraducirlos. Alturas `1000px` del lienzo del prototipo → `100dvh`.
 - **Foto del bar:** guardar `public/fondo-bar.jpg` y poner `--bg-image: url(/fondo-bar.jpg)` en `extras.css`. La capa y el oscurecido ya existen.
 - **Movimiento reducido:** el prototipo deja la capa de la botella opaca encima de todo; `extras.css` la oculta (`.ov{display:none}`).
-- **Vistas de comparación:** `/design` (flujo con animaciones; acepta cualquier usuario, "admin" = administrador) y `/design/componentes` (muestrario). Dan 404 en producción. `BarApp demo` se elimina cuando entre Firebase (fase 2).
+- **Vista de comparación:** `/design/componentes` (muestrario con el marcado exacto del prototipo). Da 404 en producción.
 - El prototipo hace en el navegador cosas que aquí van al servidor (hash de clave, localStorage, PDF/Excel manual, creación del admin): no se copian, se reemplazan por lo que dice el plan.

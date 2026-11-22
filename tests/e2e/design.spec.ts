@@ -3,13 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 const noHScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-async function loginDemo(page: Page, user: string) {
-  await page.goto("/design");
-  await page.getByLabel("Usuario").fill(user);
-  await page.getByLabel("Contraseña").fill("clave-de-prueba");
-  await page.getByRole("button", { name: "Entrar" }).click();
-}
-
 test.describe("login (/)", () => {
   test("se ve como el prototipo", async ({ page }) => {
     await page.goto("/");
@@ -26,16 +19,10 @@ test.describe("login (/)", () => {
     await expect(page.getByRole("heading", { name: "William's Bar" })).toHaveCSS("font-family", /Bricolage/);
   });
 
-  test("avisa si faltan datos y rechaza (sin Firebase todavía no hay acceso real)", async ({ page }) => {
+  test("avisa si faltan datos", async ({ page }) => {
     await page.goto("/");
-    const alert = page.locator("form").getByRole("alert");
     await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(alert).toHaveText("Escriba un usuario y una clave.");
-    await page.getByLabel("Usuario").fill("x");
-    await page.getByLabel("Contraseña").fill("y");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(alert).toHaveText("Usuario o contraseña incorrectos.");
-    await expect(page.getByRole("button", { name: "Salir" })).toHaveCount(0);
+    await expect(page.locator("form").getByRole("alert")).toHaveText("Escriba un usuario y una clave.");
   });
 
   test("la capa de la foto de fondo se activa con --bg-image", async ({ page }) => {
@@ -45,47 +32,11 @@ test.describe("login (/)", () => {
     await page.addStyleTag({ content: ":root{--bg-image:url(/fondo-bar.jpg)}" });
     await expect(photo).toHaveCSS("background-image", /fondo-bar\.jpg/);
   });
-});
-
-test.describe("flujo animado (/design, solo desarrollo)", () => {
-  test("administrador: botella 'Pura vida', cinco pestañas en orden y 'Hasta luego' al salir", async ({ page }) => {
-    await loginDemo(page, "admin");
-    await expect(page.locator(".ov-open")).toBeAttached();
-    await expect(page.getByText("¡Pura vida!")).toBeAttached();
-    const nav = page.getByRole("navigation", { name: "Secciones" });
-    await expect(nav.getByRole("button")).toHaveText(["Inventario", "Clientes", "Ganancias", "Reportes", "Usuarios"]);
-    await expect(nav.getByRole("button", { name: "Inventario" })).toHaveClass(/\bon\b/);
-    await nav.getByRole("button", { name: "Ganancias" }).click();
-    await expect(nav.getByRole("button", { name: "Ganancias" })).toHaveClass(/\bon\b/);
-    await expect(page.getByText("admin · Administrador")).toBeVisible();
-
-    await page.getByRole("button", { name: "Salir" }).click();
-    await expect(page.locator(".ov-close")).toBeAttached();
-    await expect(page.getByText("¡Hasta luego!")).toBeAttached();
-    await expect(page.getByRole("heading", { name: "William's Bar" })).toBeVisible();
-    await expect(page.locator("form.glass")).toHaveCSS("animation-delay", "1.2s");
-  });
-
-  test("empleado: solo Clientes", async ({ page }) => {
-    await loginDemo(page, "ana");
-    const nav = page.getByRole("navigation", { name: "Secciones" });
-    await expect(nav.getByRole("button")).toHaveText(["Clientes"]);
-    await expect(page.getByText("ana · Empleado")).toBeVisible();
-  });
-
-  test("con movimiento reducido no hay botella ni animaciones", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await loginDemo(page, "admin");
-    await expect(page.locator(".ov")).toBeHidden();
-    await expect(page.getByRole("button", { name: "Salir" })).toBeVisible({ timeout: 1000 });
-  });
 
   test("en teléfono no hay desplazamiento horizontal", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    expect(await noHScroll(page)).toBe(true);
-    await loginDemo(page, "admin");
-    await expect(page.getByRole("button", { name: "Salir" })).toBeVisible();
+    await expect(page.locator("form.glass")).toBeVisible();
     expect(await noHScroll(page)).toBe(true);
   });
 });

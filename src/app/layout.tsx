@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
+import { AuthProvider } from "@/components/AuthProvider";
 import { Background } from "@/components/Background";
 import { BAR_NAME } from "@/lib/constants";
 import { s } from "@/lib/style";
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${bricolage.variable} ${inter.variable}`}>
         <div className="root" style={s("position:relative;min-height:100dvh;overflow:hidden;background:#0b0806")}>
           <Background />
-          <div style={s("position:relative;z-index:2")}>{children}</div>
+          <div style={s("position:relative;z-index:2")}>
+            <AuthProvider>{children}</AuthProvider>
+          </div>
         </div>
       </body>
     </html>

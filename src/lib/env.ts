@@ -18,11 +18,26 @@ const serverSchema = z
 
 export type ServerEnv = z.infer<typeof serverSchema>;
 
-export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
-  const result = serverSchema.safeParse(raw);
+function parseEnv<T extends z.ZodType>(schema: T, raw: Record<string, string | undefined>): z.infer<T> {
+  const result = schema.safeParse(raw);
   if (!result.success) {
     const fields = result.error.issues.map((i) => i.path.join(".") || "(env)").join(", ");
     throw new Error(`Variables de entorno inválidas: ${fields}`);
   }
   return result.data;
 }
+
+export const parseServerEnv = (raw: Record<string, string | undefined>): ServerEnv => parseEnv(serverSchema, raw);
+
+// Configuración web de Firebase: es pública (va en el navegador), no es un secreto.
+const publicSchema = z.object({
+  NEXT_PUBLIC_FIREBASE_API_KEY: z.string().min(1),
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: z.string().min(1),
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: z.string().min(1),
+  NEXT_PUBLIC_FIREBASE_APP_ID: z.string().min(1),
+  NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
+});
+
+export type PublicEnv = z.infer<typeof publicSchema>;
+
+export const parsePublicEnv = (raw: Record<string, string | undefined>): PublicEnv => parseEnv(publicSchema, raw);
