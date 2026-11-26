@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { isDemoEmulator, SESSION_IDLE_MS } from "@/lib/security";
 import { verifyAppCheck } from "@/server/app-check";
@@ -51,4 +52,13 @@ it("la CSP de producción exige nonce y HTTPS y excluye orígenes locales", () =
 it("pone un límite a cuerpos JSON aun sin Content-Length", async () => {
   const request = new Request("http://test", { method: "POST", body: JSON.stringify({ name: "a".repeat(17000) }) });
   await expect(parseBody(request, z.object({ name: z.string() }))).rejects.toMatchObject({ status: 413 });
+});
+
+it("la CSP deja pasar el dominio al que el SDK de App Check pide el token", () => {
+  // Se lee del SDK instalado: en el emulador App Check está apagado y un bloqueo solo aparecería en producción.
+  const sdk = readFileSync("node_modules/@firebase/app-check/dist/esm/index.esm.js", "utf8");
+  const endpoint = /https:\/\/[a-z.-]*firebaseappcheck\.googleapis\.com/.exec(sdk)?.[0];
+  expect(endpoint).toBeTruthy();
+  const connect = buildCsp("n", { development: false }).split("; ").find(d => d.startsWith("connect-src "));
+  expect(connect!.split(" ")).toContain(endpoint);
 });
