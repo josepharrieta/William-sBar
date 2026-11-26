@@ -10,7 +10,7 @@ export function buildCsp(nonce: string, { development, emulators = [] }: {
   ];
   const connections = [
     "'self'", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com",
-    "https://firestore.googleapis.com", "https://firebaseappcheck.googleapis.com",
+    "https://firestore.googleapis.com", "https://content-firebaseappcheck.googleapis.com",
     googleCaptcha, staticCaptcha, ...emulators,
     ...(development ? ["ws://localhost:*", "ws://127.0.0.1:*"] : []),
   ];
