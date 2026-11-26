@@ -115,6 +115,13 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - Ingresos suman pagos del libro. Costos suman ventas y reversiones por la fecha en que se registraron, con su costo congelado. Cuando hay movimientos con costo pendiente se avisa en pantalla. Los subtotales se expresan en colones, redondeados a céntimos después de sumar los costos de cada categoría y prorratear los gastos fijos.
 - `POST /api/profits` guarda el monto fijo del mes, la tarifa, las horas o los otros gastos. Los fijos viven en `expenses/fixed-AAAA-MM`, los otros gastos en `expenses` con `type: "other"` y las horas en `shifts`. Los turnos conservan la tarifa vigente cuando se registran. Cada cambio queda en `auditLog`.
 
+## Reportes (fase 7)
+
+- Ganancias y Reportes comparten el selector de período de la sesión. `GET /api/reports` usa el mismo cálculo que Ganancias y devuelve las filas y su revisión. El PDF y el Excel se generan en el servidor con ese mismo detalle.
+- Descargar requiere `format=pdf|xlsx` y la `revision` de la vista. Si los datos cambian entre consulta y descarga, el servidor responde 409 y la app actualiza el reporte.
+- PDF usa formatos de página carta y la moneda CRC. Los caracteres que la fuente PDF no admite se muestran como `?`. Excel guarda los montos como números y los nombres como texto.
+- El override de npm limita la actualización de `uuid` a la dependencia de ExcelJS. Se puede revisar al actualizar ExcelJS.
+
 ## Seguridad
 
 - Reglas de Firestore: toda escritura negada; lectura según rol y solo usuarios activos. Se prueban en el emulador con casos de ataque: empleado leyendo `ledger`, empleado escribiendo `products`, sin sesión leyendo cuentas, usuario desactivado con token viejo.

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { useAuth } from "@/components/AuthProvider";
+import { ProfitPeriodProvider } from "@/components/ProfitPeriodPicker";
 import { homeFor, tabsFor } from "@/lib/constants";
 import { s } from "@/lib/style";
 
@@ -25,7 +26,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className={ov === "open" ? "app-late" : "app-in"} style={s("max-width:1280px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:20px")}>
       <AppHeader name={me.name} role={me.role} tab={current.id} onTab={(t) => router.push(tabs.find((x) => x.id === t)!.href)} onLogout={() => void logout()} />
-      {children}
+      <ProfitPeriodProvider key={me.uid}>{children}</ProfitPeriodProvider>
     </div>
   );
 }
