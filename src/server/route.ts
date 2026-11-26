@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { Role } from "@/lib/constants";
 import { getAdminAuth, getDb } from "./firebase-admin";
 import { HttpError } from "./http";
+import { verifyAppCheck } from "./app-check";
+import { checkRateLimit, type RatePolicy } from "./rate-limit";
 
 export type Actor = { uid: string; name: string; username: string; role: Role };
 
@@ -26,17 +28,26 @@ type Ctx<P> = { params: Promise<P> };
 export function route<P = Record<string, never>>(
   roles: readonly Role[],
   fn: (a: { actor: Actor; req: Request; params: P }) => Promise<unknown>,
+  ratePolicy: (req: Request) => RatePolicy = () => "api",
 ) {
   return async (req: Request, ctx: Ctx<P>): Promise<Response> => {
     try {
+      await verifyAppCheck(req);
       const actor = await authenticate(req);
       if (!roles.includes(actor.role)) throw new HttpError(403, "No tiene permiso para esto.");
+      await checkRateLimit(actor.uid, ratePolicy(req));
       const out = await fn({ actor, req, params: await ctx.params });
-      return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
+      const response = out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
+      response.headers.set("cache-control", "no-store");
+      return response;
     } catch (e) {
-      if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
+      if (e instanceof HttpError) {
+        const headers = new Headers(e.headers);
+        headers.set("cache-control", "no-store");
+        return NextResponse.json({ error: e.message }, { status: e.status, headers });
+      }
       console.error(e);
-      return NextResponse.json({ error: "Error del servidor." }, { status: 500 });
+      return NextResponse.json({ error: "Error del servidor." }, { status: 500, headers: { "cache-control": "no-store" } });
     }
   };
 }

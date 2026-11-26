@@ -126,7 +126,11 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 
 - Reglas de Firestore: toda escritura negada; lectura según rol y solo usuarios activos. Se prueban en el emulador con casos de ataque: empleado leyendo `ledger`, empleado escribiendo `products`, sin sesión leyendo cuentas, usuario desactivado con token viejo.
 - Primer administrador: **solo** por script local (`scripts/`), nunca por pantalla. La pantalla "Crear administrador" del prototipo NO existe.
-- App Check, CSP/HSTS/X-Frame-Options, solo HTTPS, límite de peticiones por usuario, `auditLog` de toda venta/pago/cierre/eliminación/cambio de usuario, cierre de sesión por inactividad (fase 8).
+- App Check con reCAPTCHA Enterprise protege las rutas privadas. El servidor comprueba el token y el ID de la app web. El proyecto `demo-` con ambos emuladores en loopback sirve para pruebas locales.
+- Para desplegar, registrar la app web con reCAPTCHA Enterprise y configurar `NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY` antes de compilar. Probar el inicio de sesión, la API y una lectura de Firestore desde el dominio desplegado, revisar las métricas y activar la aplicación obligatoria de App Check para Cloud Firestore en Firebase. [Guía de registro](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) · [Activación](https://firebase.google.com/docs/app-check/enable-enforcement)
+- La CSP usa un nonce por documento. HSTS se envía en producción y Vercel redirige HTTP a HTTPS. Las rutas privadas responden con `Cache-Control: no-store`. [HTTPS en Vercel](https://vercel.com/docs/cdn-security/encryption)
+- Las cuotas compartidas en `_rateLimits` son 120 peticiones por minuto por persona y 12 exportaciones por minuto por persona. Firestore reserva los permisos antes de que cada instancia los use. Las reglas mantienen los contadores privados, y los cuerpos JSON tienen un máximo de 16 KiB.
+- Las ventas, pagos, cierres, eliminaciones y cambios de usuario conservan su registro en `auditLog`. La sesión de una pestaña se cierra después de 30 minutos de inactividad. La última actividad se conserva al recargar la misma pestaña, y las comprobaciones automáticas de sesión no reinician el plazo.
 
 ## Diseño: igual al prototipo
 

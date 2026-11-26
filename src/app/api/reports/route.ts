@@ -36,4 +36,4 @@ export const GET = route(["admin"], async ({ actor, req }) => {
       "cache-control": cacheControl,
     },
   });
-});
+}, req => new URL(req.url).searchParams.has("format") ? "export" : "api");

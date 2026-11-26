@@ -7,7 +7,7 @@ import { useAuth } from "./AuthProvider";
 import { LoginCard } from "./LoginCard";
 
 export function LoginScreen() {
-  const { status, me, ov, login } = useAuth();
+  const { status, me, ov, notice, login } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -15,5 +15,5 @@ export function LoginScreen() {
   }, [status, me, router]);
 
   if (status !== "out") return null;
-  return <LoginCard animClass={ov === "close" ? "card-late" : "card-in"} onLogin={login} />;
+  return <LoginCard animClass={ov === "close" ? "card-late" : "card-in"} onLogin={login} notice={notice} />;
 }

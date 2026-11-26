@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
+import { connection } from "next/server";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Background } from "@/components/Background";
 import { BAR_NAME } from "@/lib/constants";
@@ -13,7 +14,8 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "6
 
 export const metadata: Metadata = { title: BAR_NAME };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await connection();
   return (
     <html lang="es">
       <body className={`${bricolage.variable} ${inter.variable}`}>

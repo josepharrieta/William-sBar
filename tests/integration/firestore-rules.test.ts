@@ -39,6 +39,9 @@ it("aplica los permisos de lectura y deniega escrituras a ambos roles", async ()
   expect(await access("users", employee)).toBe(403);
   expect(await access("users", admin)).toBe(200);
   expect(await access("users/" + employeeId, employee, "PATCH")).toBe(403);
+  await getDb().doc("_rateLimits/api-test").set({ count: 1, resetAt: 1 });
+  expect(await access("_rateLimits/api-test", employee)).toBe(403);
+  expect(await access("_rateLimits/api-test", admin)).toBe(403);
 });
 
 it("consulta el perfil actual incluso si el token aún es válido", async () => {

@@ -37,4 +37,10 @@ describe("parseServerEnv", () => {
       /FIREBASE_CLIENT_EMAIL/,
     );
   });
+
+  it("rechaza emuladores remotos y emuladores en proyectos reales", () => {
+    expect(() => parseServerEnv({ ...prod, FIREBASE_AUTH_EMULATOR_HOST: "localhost:9099" })).toThrow(/FIREBASE_AUTH_EMULATOR_HOST/);
+    expect(() => parseServerEnv({ FIREBASE_PROJECT_ID: "demo-williams-bar", FIRESTORE_EMULATOR_HOST: "db.example.com:8080" }))
+      .toThrow(/FIRESTORE_EMULATOR_HOST/);
+  });
 });
