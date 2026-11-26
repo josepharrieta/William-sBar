@@ -37,6 +37,7 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - Las variables `NEXT_PUBLIC_*` se incluyen **al compilar**: en Vercel deben existir antes del build.
 - Estructura: `src/app` (páginas y rutas), `src/lib` (código compartido), `src/server` (solo servidor: Admin SDK), `tests/{unit,integration,e2e}`.
 - `overrides` en `package.json` fuerza `@grpc/grpc-js` ≥1.14.7 (el SDK de navegador de Firebase fija una versión vulnerable). Revisar al actualizar `firebase`.
+- `overrides` también fuerza `jose` 5 dentro de `jwks-rsa`: Vercel no permite `require()` de módulos solo-ESM y con jose 6 toda ruta privada respondía 500. Lo vigila `tests/unit/vercel-runtime.test.ts`.
 
 ## Stack
 
