@@ -109,6 +109,12 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - El reloj de `GET /api/accounts/clock` permite que la pantalla cambie de día según la hora del servidor. La consulta `visibleThrough >= workDay` mantiene abiertas de cualquier día y omite eliminadas o cerradas y pagadas de días previos.
 - Quitar un consumo requiere que el total restante cubra los pagos registrados.
 
+## Ganancias (fase 6)
+
+- `GET /api/profits?period=day|month&date=AAAA-MM-DD|AAAA-MM` lee el período para un administrador. Si se omite la fecha usa el día de trabajo del bar. `readProfits` y `summarizeProfits` entregan el mismo conjunto de totales, pagos, costos, gastos y horas que se usará para los reportes.
+- Ingresos suman pagos del libro. Costos suman ventas y reversiones por la fecha en que se registraron, con su costo congelado. Cuando hay movimientos con costo pendiente se avisa en pantalla. Los subtotales se expresan en colones, redondeados a céntimos después de sumar los costos de cada categoría y prorratear los gastos fijos.
+- `POST /api/profits` guarda el monto fijo del mes, la tarifa, las horas o los otros gastos. Los fijos viven en `expenses/fixed-AAAA-MM`, los otros gastos en `expenses` con `type: "other"` y las horas en `shifts`. Los turnos conservan la tarifa vigente cuando se registran. Cada cambio queda en `auditLog`.
+
 ## Seguridad
 
 - Reglas de Firestore: toda escritura negada; lectura según rol y solo usuarios activos. Se prueban en el emulador con casos de ataque: empleado leyendo `ledger`, empleado escribiendo `products`, sin sesión leyendo cuentas, usuario desactivado con token viejo.
