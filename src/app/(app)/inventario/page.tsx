@@ -1,5 +1,5 @@
-import { Placeholder } from "@/components/Placeholder";
+import { InventoryScreen } from "@/components/InventoryScreen";
 
 export default function Page() {
-  return <Placeholder title="Inventario" />;
+  return <InventoryScreen />;
 }

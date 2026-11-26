@@ -4,7 +4,7 @@ export const SESSION_EXPIRED = "session-expired";
 
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: string };
 
-// Toda escritura y consulta privada pasa por las rutas de servidor con el token de la persona.
+// Las peticiones al servidor llevan el token de la persona.
 export async function apiFetch<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
   const user = getClientAuth().currentUser;
   if (!user) return { ok: false, status: 401, error: "No autorizado." };
