@@ -1,5 +1,5 @@
-import { Placeholder } from "@/components/Placeholder";
+import { ClientsScreen } from "@/components/ClientsScreen";
 
 export default function Page() {
-  return <Placeholder title="Clientes" />;
+  return <ClientsScreen />;
 }

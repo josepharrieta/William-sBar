@@ -101,6 +101,14 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - Cuenta cerrada por otro mientras se anota → rechazo con aviso "La cuenta ya se cerró".
 - Sin internet → mostrar "Sin conexión" y bloquear ventas y pagos. No se encolan ventas.
 
+## Clientes (fase 5)
+
+- `POST /api/accounts` abre una cuenta. `PATCH /api/accounts/[id]` anota o quita consumos, registra pagos, y cierra, reabre o elimina la cuenta. Cada escritura verifica al usuario activo, usa la llave de la solicitud para evitar duplicados y registra el cambio en `auditLog`.
+- Cada servicio guarda un documento en `accounts/{id}/items` con precio, variante, cantidad de inventario rebajada y persona que lo anotó. El costo congelado queda en `ledger`. Quitar el servicio lo marca como removido, devuelve exactamente las unidades o ml originales y registra una reversión con el importe y costo de la venta original. Cuando el costo real está pendiente se guarda `null`.
+- En `ledger`, `type: "payment"` registra ingresos por pago y `type: "sale"` registra el importe y costo del consumo. Las reversiones de venta llevan valores negativos en el día de la corrección y el campo `originalWorkDay`. Eliminar una cuenta la oculta y conserva sus documentos, inventario ya consumido y movimientos del libro.
+- El reloj de `GET /api/accounts/clock` permite que la pantalla cambie de día según la hora del servidor. La consulta `visibleThrough >= workDay` mantiene abiertas de cualquier día y omite eliminadas o cerradas y pagadas de días previos.
+- Quitar un consumo requiere que el total restante cubra los pagos registrados.
+
 ## Seguridad
 
 - Reglas de Firestore: toda escritura negada; lectura según rol y solo usuarios activos. Se prueban en el emulador con casos de ataque: empleado leyendo `ledger`, empleado escribiendo `products`, sin sesión leyendo cuentas, usuario desactivado con token viejo.

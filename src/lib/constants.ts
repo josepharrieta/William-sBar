@@ -1,4 +1,5 @@
 export const BAR_NAME = "William's Bar";
+export const BAR_TIME_ZONE = "America/Costa_Rica";
 
 export type Role = "admin" | "empleado";
 
