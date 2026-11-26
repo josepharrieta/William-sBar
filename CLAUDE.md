@@ -82,6 +82,12 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - Cliente: `AuthProvider` (Firebase Auth, sesión de pestaña `browserSessionPersistence`) comprueba `/api/me` cada 10 s y ante cualquier 401 cierra la sesión. Pantallas en `src/app/(app)/*`; la guardia por rol del layout es solo comodidad, la protección real es servidor + reglas (fase 3).
 - Las pruebas de ruta usan tokens reales del emulador (`tests/helpers/emulator.ts`).
 
+## Datos y reglas (fase 3)
+
+- Con el emulador encendido, cargue el menú inicial con `npx tsx --env-file=.env.development scripts/seed-catalog.ts`. Para un proyecto real, `npm run catalogo:cargar -- ID_DEL_PROYECTO` usa las credenciales de `.env.local`. Es una carga manual. Repetirla solo crea documentos faltantes y conserva los conteos y precios editados.
+- Los 30 productos empiezan en cero. En licores, `stock` se expresa en ml y la botella inicial es de 1000 ml. Los campos `smallMl` y `largeMl` quedan pendientes de medición. Los costos privados en `productCosts` indican la base (caja, botella o unidad). Un costo pendiente es `null`.
+- El día de trabajo corta a medianoche en `America/Costa_Rica`. Las colecciones de movimientos se crean con la primera operación. Los índices cubren productos por categoría y nombre, cuentas por estado y apertura, y movimientos del libro por tipo y día de trabajo.
+
 ## Concurrencia
 
 - Cada operación de venta es una transacción atómica. Dos pedidos de la última unidad → uno pasa, otro recibe "Agotado".

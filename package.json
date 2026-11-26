@@ -18,7 +18,8 @@
     "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-williams-bar \"playwright test\"",
     "test": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run test:e2e",
     "design:css": "node scripts/gen-css.mjs",
-    "admin:crear": "tsx scripts/create-admin.ts"
+    "admin:crear": "tsx scripts/create-admin.ts",
+    "catalogo:cargar": "tsx --env-file-if-exists=.env.local scripts/seed-catalog.ts"
   },
   "dependencies": {
     "firebase": "^13.4.0",
