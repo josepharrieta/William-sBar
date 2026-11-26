@@ -88,6 +88,12 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - Los 30 productos empiezan en cero. En licores, `stock` se expresa en ml y la botella inicial es de 1000 ml. Los campos `smallMl` y `largeMl` quedan pendientes de medición. Los costos privados en `productCosts` indican la base (caja, botella o unidad). Un costo pendiente es `null`.
 - El día de trabajo corta a medianoche en `America/Costa_Rica`. Las colecciones de movimientos se crean con la primera operación. Los índices cubren productos por categoría y nombre, cuentas por estado y apertura, y movimientos del libro por tipo y día de trabajo.
 
+## Inventario (fase 4)
+
+- Inventario lee `products` y `productCosts` en tiempo real. En desarrollo, Next.js comparte la dirección local de `FIRESTORE_EMULATOR_HOST` con el navegador para conectarlo al emulador. El catálogo sigue siendo una carga manual.
+- `POST /api/products` crea un producto y `PATCH /api/products/[id]` ajusta existencias, precios, costos y medidas de la botella y los tragos. Ambas rutas exigen administrador activo y registran la operación en `auditLog` en la misma transacción.
+- Enter o salir del campo guarda el conteo y el precio. Escape cancela la edición. El conteo físico se valida contra las existencias que estaban visibles al comenzar la edición. En licores se pueden ingresar fracciones de botella, guardadas al mililitro más cercano.
+
 ## Concurrencia
 
 - Cada operación de venta es una transacción atómica. Dos pedidos de la última unidad → uno pasa, otro recibe "Agotado".

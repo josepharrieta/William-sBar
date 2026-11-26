@@ -14,7 +14,7 @@ function audit(tx: Transaction, actorUid: string | null, action: string, target:
 
 // Se vuelve a comprobar DENTRO de la transacción: dos administradores que se eliminan a la vez
 // no pueden dejar el sistema sin administradores.
-async function assertActiveAdmin(tx: Transaction, uid: string) {
+export async function assertActiveAdmin(tx: Transaction, uid: string) {
   const a = (await tx.get(userRef(uid))).data();
   if (!a || a.active !== true || a.role !== "admin") throw new HttpError(403, "No tiene permiso para esto.");
 }
