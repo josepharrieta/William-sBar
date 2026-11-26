@@ -5,22 +5,17 @@ import { apiFetch } from "@/lib/api";
 import type { ProfitAction, ProfitSummary } from "@/lib/profits";
 import { s } from "@/lib/style";
 import { ProfitForms, type ProfitForm } from "./ProfitForms";
+import { ProfitPeriodPicker, useProfitPeriod } from "./ProfitPeriodPicker";
 import { ProfitNet, ProfitSummaryView } from "./ProfitSummaryView";
 
-type View = "day" | "month";
-
 export function ProfitsScreen() {
-  const [view, setView] = useState<View>("day");
-  const [date, setDate] = useState({ day: "", month: "" });
+  const { query: key } = useProfitPeriod();
   const [version, setVersion] = useState(0);
   const [data, setData] = useState<{ key: string; report?: ProfitSummary; error?: string } | null>(null);
   const [busy, setBusy] = useState<Partial<Record<ProfitForm, boolean>>>({});
   const [errors, setErrors] = useState<Partial<Record<ProfitForm, string>>>({});
   const inflight = useRef(new Set<ProfitForm>());
   const retries = useRef(new Map<string, string>());
-  const query = new URLSearchParams({ period: view });
-  if (date[view]) query.set("date", date[view]);
-  const key = query.toString();
   const result = data?.key === key ? data : null;
 
   useEffect(() => {
@@ -39,12 +34,6 @@ export function ProfitsScreen() {
     document.addEventListener("visibilitychange", refresh);
     return () => document.removeEventListener("visibilitychange", refresh);
   }, []);
-
-  function changeView(next: View) {
-    if (next === "month" && !date.month && date.day) setDate(previous => ({ ...previous, month: previous.day.slice(0, 7) }));
-    setView(next);
-    setErrors({});
-  }
 
   async function save(form: ProfitForm, action: ProfitAction) {
     if (inflight.current.has(form)) return false;
@@ -71,20 +60,7 @@ export function ProfitsScreen() {
   }
 
   return <section aria-label="Ganancias" style={s("display:flex;flex-direction:column;gap:20px")}>
-    <div className="glass rise" style={s("padding:18px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between")}>
-      <div style={s("display:flex;gap:8px")}>
-        {([["day", "Día"], ["month", "Mes"]] as const).map(([value, label]) =>
-          <button className={"pill " + (view === value ? "on" : "")} key={value}
-            aria-pressed={view === value} onClick={() => changeView(value)}>{label}</button>,
-        )}
-      </div>
-      <input key={view} className="inp" type={view === "day" ? "date" : "month"} aria-label={view === "day" ? "Día" : "Mes"}
-        style={s("width:auto;max-width:100%;color-scheme:dark")}
-        value={date[view] || result?.report?.period.date || ""} onChange={event => {
-          setDate({ ...date, [view]: event.target.value });
-          setErrors({});
-        }} />
-    </div>
+    <ProfitPeriodPicker resolvedDate={result?.report?.period.date} onChange={() => setErrors({})} />
     {!result && <p role="status">Cargando ganancias…</p>}
     {result?.error && <div role="alert">
       {result.error} <button className="btn" onClick={() => { setData(null); setVersion(version + 1); }}>Reintentar</button>

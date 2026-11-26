@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
-import { fixedKeys, getPeriod, type Extra, type Fixed, type PeriodInput, type ProfitChange, type Shift } from "@/lib/profits";
+import { fixedKeys, getPeriod, periodInputSchema, type Extra, type Fixed, type PeriodInput, type ProfitChange, type Shift } from "@/lib/profits";
 import { getDb } from "./firebase-admin";
 import { HttpError } from "./http";
 import { summarizeProfits, type LedgerRow } from "./profit-summary";
@@ -12,6 +12,12 @@ function nonnegative(value: unknown, fallback: number) {
 }
 
 const hourlyRate = (value: unknown) => nonnegative(value, 1800);
+
+export function parseProfitPeriod(query: URLSearchParams) {
+  const period = periodInputSchema.safeParse({ period: query.get("period") ?? undefined, date: query.get("date") ?? undefined });
+  if (!period.success) throw new HttpError(400, "Seleccione un período válido.");
+  return period.data;
+}
 
 export async function readProfits(uid: string, input: PeriodInput) {
   const db = getDb();
