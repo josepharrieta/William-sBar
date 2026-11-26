@@ -1,4 +1,6 @@
 import { getClientAuth } from "./firebase/client";
+import { appCheckToken } from "./firebase/app-check";
+import { APP_CHECK_ERROR } from "./security";
 
 export const SESSION_EXPIRED = "session-expired";
 
@@ -8,13 +10,21 @@ type ApiOptions = { method?: string; body?: unknown };
 
 // Las peticiones al servidor llevan el token de la persona.
 async function request(path: string, init: ApiOptions): Promise<Response | ApiError> {
-  const user = getClientAuth().currentUser;
+  const auth = getClientAuth();
+  const user = auth.currentUser;
   if (!user) return { ok: false, status: 401, error: "No autorizado." };
   let res: Response;
   try {
+    const check = await appCheckToken(auth.app).catch(() => null);
+    if (check === null) return { ok: false, status: 403, error: APP_CHECK_ERROR };
+    const idToken = await user.getIdToken();
+    if (auth.currentUser !== user) return { ok: false, status: 401, error: "No autorizado." };
     res = await fetch(path, {
       method: init.method ?? "GET",
-      headers: { authorization: `Bearer ${await user.getIdToken()}`, "content-type": "application/json" },
+      headers: {
+        authorization: `Bearer ${idToken}`, "content-type": "application/json",
+        ...(check ? { "X-Firebase-AppCheck": check } : {}),
+      },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch {

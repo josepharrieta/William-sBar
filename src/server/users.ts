@@ -34,6 +34,7 @@ export async function createUser(input: CreateUser, actorUid: string | null): Pr
   try {
     await auth.setCustomUserClaims(user.uid, { role: input.role });
     await getDb().runTransaction(async (tx) => {
+      if (actorUid) await assertActiveAdmin(tx, actorUid);
       tx.set(userRef(user.uid), { name: input.name, username: input.username, role: input.role, active: true, createdAt: FieldValue.serverTimestamp() });
       audit(tx, actorUid, "user.create", user.uid, { username: input.username, role: input.role });
     });

@@ -13,7 +13,10 @@ test-results/
 !.env.example
 !.env.development
 *serviceAccount*.json
+*service-account*.json
 *-firebase-adminsdk-*.json
+*.pem
+*.key
 
 # firebase / logs
 *-debug.log

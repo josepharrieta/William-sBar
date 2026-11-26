@@ -1,6 +1,7 @@
 import { getApps, initializeApp } from "firebase/app";
 import { browserSessionPersistence, connectAuthEmulator, getAuth, initializeAuth, type Auth } from "firebase/auth";
 import { parsePublicEnv } from "@/lib/env";
+import { initAppCheck } from "./app-check";
 
 // Solo para el navegador. Las variables NEXT_PUBLIC_* deben nombrarse literalmente para que Next las incluya.
 // La sesión dura lo que dure la pestaña (computadoras compartidas del bar).
@@ -21,6 +22,7 @@ export function getClientAuth(): Auth {
       projectId: env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
       appId: env.NEXT_PUBLIC_FIREBASE_APP_ID,
     });
+  initAppCheck(app);
   const auth = existing ? getAuth(app) : initializeAuth(app, { persistence: browserSessionPersistence });
   const host = env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST;
   if (host && !auth.emulatorConfig) connectAuthEmulator(auth, `http://${host}`, { disableWarnings: true });

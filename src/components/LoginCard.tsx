@@ -7,7 +7,7 @@ import { s } from "@/lib/style";
 // Devuelve el mensaje de error, o null si entró.
 export type LoginFn = (user: string, pass: string) => Promise<string | null>;
 
-export function LoginCard({ animClass, onLogin }: { animClass: string; onLogin: LoginFn }) {
+export function LoginCard({ animClass, onLogin, notice }: { animClass: string; onLogin: LoginFn; notice?: string }) {
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
@@ -49,6 +49,7 @@ export function LoginCard({ animClass, onLogin }: { animClass: string; onLogin: 
         <label className="lbl">Contraseña
           <input className="inp" type="password" autoComplete="current-password" placeholder="Contraseña" value={pass} onChange={(e) => { setPass(e.target.value); setError(""); }} />
         </label>
+        {notice && !error && <div role="status" className="muted">{notice}</div>}
         {error && (
           <div role="alert" className="rise" style={s("font-size:14px;font-weight:600;color:#ffd9b0;background:rgba(0,0,0,.35);border:1px solid rgba(255,217,176,.3);border-radius:14px;padding:10px 14px")}>{error}</div>
         )}
