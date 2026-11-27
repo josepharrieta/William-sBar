@@ -19,10 +19,9 @@ export function NewProductForm({ disabled, onSave }: {
     const optional = (key: string) => fields.get(key) ? number(key) : null;
     const details = { name: String(fields.get("name")), cost: optional("cost") };
     if (category === "Licores") {
-      const bottleMl = number("bottleMl");
-      onSave({ ...details, category, bottleMl, stock: Math.round(number("stock") * bottleMl),
+      const bottleMl = 1000; // solo es la unidad interna de una botella (ver lib/inventory)
+      onSave({ ...details, category, bottleMl, stock: number("stock") * bottleMl,
         smallPrice: number("smallPrice"), largePrice: number("largePrice"),
-        smallMl: optional("smallMl"), largeMl: optional("largeMl"),
       });
     } else {
       onSave({ ...details, category, stock: number("stock"), unitsPerBox: number("unitsPerBox"), price: number("price") });
@@ -42,11 +41,8 @@ export function NewProductForm({ disabled, onSave }: {
           <input className="inp" name="name" type="text" placeholder="Ej. Cacique Guaro" required maxLength={100} disabled={disabled} />
         </label>
         {liquor ? <>
-          <label className="lbl">Botella (ml)<input className="inp" name="bottleMl" type="number" min={1} defaultValue={1000} required disabled={disabled} /></label>
           <label className="lbl">Precio pequeño (₡)<input className="inp" name="smallPrice" type="number" min={0} defaultValue={1500} required disabled={disabled} /></label>
           <label className="lbl">Precio grande (₡)<input className="inp" name="largePrice" type="number" min={0} defaultValue={2000} required disabled={disabled} /></label>
-          <label className="lbl">Trago pequeño (ml)<input className="inp" name="smallMl" type="number" min={1} disabled={disabled} /></label>
-          <label className="lbl">Trago grande (ml)<input className="inp" name="largeMl" type="number" min={1} disabled={disabled} /></label>
         </> : <>
           <label className="lbl">Unidades por caja
             <input className="inp" key={"box-" + category} name="unitsPerBox" type="number" min={1}

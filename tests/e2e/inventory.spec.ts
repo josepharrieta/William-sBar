@@ -43,6 +43,20 @@ test("dos administradores ven los cambios del inventario sin recargar", async ({
     await price.press("Enter");
     await expect(firstCard.getByRole("spinbutton", { name: "Precio ₡" })).toHaveValue("1450");
 
+    await page.getByRole("searchbox").fill("Cacique");
+    const liquor = page.getByRole("article", { name: "Cacique" });
+    const bottles = liquor.getByRole("spinbutton", { name: "Conteo total" });
+    await liquor.getByRole("button", { name: "Sumar una botella" }).click();
+    await expect(bottles).toHaveValue("1");
+    await liquor.getByRole("button", { name: "Sumar una botella" }).click();
+    await expect(bottles).toHaveValue("2");
+    await liquor.getByRole("button", { name: "Botella terminada" }).click();
+    await expect(bottles).toHaveValue("2"); // el primer toque solo pide confirmar
+    await liquor.getByRole("button", { name: "Confirmar: terminada" }).click();
+    await expect(bottles).toHaveValue("1");
+    await liquor.getByText("Costo de compra").click();
+    await expect(liquor.getByText("(ml)")).toHaveCount(0);
+
     await page.getByRole("button", { name: "Nuevo producto" }).click();
     await page.getByRole("textbox", { name: "Nombre" }).fill("Cerveza de prueba");
     await page.getByRole("button", { name: "Agregar al inventario" }).click();

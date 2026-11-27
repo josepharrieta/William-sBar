@@ -31,6 +31,7 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 
 - `npm run emulators` — emulador de Auth (9099) y Firestore (8080) con el proyecto `demo-williams-bar`; luego `npm run dev`. Las variables del emulador están en `.env.development` (sin secretos).
 - `npm test` — typecheck + lint + unitarias + integración (emulador) + e2e. Debe pasar completo antes de cerrar una fase.
+- Si `npm run dev` recarga la página sin parar después de cambiar código, borre `.next/dev` (caché de desarrollo desfasada); `test:e2e` ya lo hace antes de correr.
 - Por separado: `test:unit`, `test:integration` y `test:e2e` (Playwright, Chromium; ambos levantan el emulador solos con `emulators:exec`, no los corra sin él). Las pruebas comparten emulador: un solo worker.
 - `npm run admin:crear -- --name "Nombre" --user usuario` — crea el primer administrador (una sola vez; pide la clave oculta; en proyecto real exige escribir el ID para confirmar). Lee `.env.local`.
 - Local con datos: `npm run emulators` en una terminal y `npm run dev` en otra; crear usuarios de prueba con `admin:crear` apuntando al emulador (`FIRESTORE_EMULATOR_HOST` y `FIREBASE_AUTH_EMULATOR_HOST` definidos).
@@ -59,7 +60,7 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 - **Solo admin**: `productCosts`, `ledger`, `expenses`, `shifts`, `settings/app`, `auditLog`, y `users` (cada quien lee el suyo).
 - Los costos y el dinero **nunca** van en documentos que lean empleados (las reglas no ocultan campos sueltos).
 - Cerveza/refresco/comida: existencias en unidades enteras (cajas = unidades ÷ unidades por caja; 24 por caja en cerveza y refresco).
-- Licor: **un solo producto** con botellas; existencias en **mililitros**; cada licor tiene tamaño de botella, ml del trago pequeño y ml del grande. La pantalla muestra botellas. Trago pequeño ₡1.500, grande ₡2.000.
+- Licor: **un solo producto**, llevado **por botellas** (decisión del dueño, 2026-11-26; reemplaza los mililitros del plan: no saben cuánto lleva cada trago). Por dentro `stock` = botellas × `bottleMl` para no migrar datos. Trago pequeño ₡1.500, grande ₡2.000. **Un trago no rebaja existencias** (solo exige que quede alguna botella). El administrador usa "Botella terminada" (dos toques): rebaja una y suma el costo completo de la botella a Ganancias ese día (`ledger` `type: "bottle"`). −/+ y el conteo solo corrigen, sin dinero. La venta de un trago guarda `cost: 0`.
 - Precios base: cerveza ₡1.300, refresco ₡1.000, comida ₡2.000.
 - Cada consumo congela precio y costo del momento. Cada venta y pago guarda el **día de trabajo** (hora de corte, hora de Costa Rica).
 - Ganancias y Reportes se calculan desde `ledger`, nunca desde las cuentas. Borrar una cuenta no cambia ingresos. Las cuentas no se borran de la base.
@@ -69,7 +70,7 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 
 - **Inventario:** estados Disponible / Bajo (≤5 unidades; ≤3 en comidas) / Agotado. Sumar/restar 1, sumar caja, escribir conteo físico, crear productos, cambiar precios. Catálogo inicial: 11 cervezas, 6 licores, 6 refrescos, 7 comidas, todo en 0.
 - **Clientes:** cuenta con nombre (puede repetirse otro día; se distingue por fecha/hora y quién abrió). Anotar rebaja existencias en la misma transacción; sin existencias → rechazo y "Agotado". Quitar devuelve existencias. Pago: vacío = todo lo que debe; con monto = esa parte; nunca más que el saldo (validado en la transacción). Cerrar cobra el pendiente. Cerrada no admite consumos; se puede reabrir. Eliminar con confirmación en dos pasos y los pagos quedan en `ledger`. Las cerradas y pagadas dejan de mostrarse al cambiar el día de trabajo; las abiertas o con saldo siguen.
-- **Ganancias (día/mes):** ingresos = pagos del período; costos de compra = costo de lo vendido (caja de cerveza ₡20.000 ÷ 24; licor según costo de botella y ml del trago); gastos fijos del mes (alquiler, luz, agua, internet; en vista diaria la parte del día); empleados a ₡1.800/hora (editable); otros gastos. **Neta = ingresos − costos − gastos.**
+- **Ganancias (día/mes):** ingresos = pagos del período; costos de compra = costo de lo vendido (caja de cerveza ₡20.000 ÷ 24; licor = costo de las botellas terminadas); gastos fijos del mes (alquiler, luz, agua, internet; en vista diaria la parte del día); empleados a ₡1.800/hora (editable); otros gastos. **Neta = ingresos − costos − gastos.**
 - **Reportes:** mismo detalle que Ganancias, exportable a PDF y Excel; totales iguales a la pantalla.
 - **Usuarios:** crear (nombre, usuario, clave, rol), cambiar clave, cambiar rol, eliminar con confirmación. Varios admins permitidos; nadie se elimina a sí mismo; siempre queda al menos un admin. Eliminado = desactivado en Firebase + sesiones revocadas al instante.
 
@@ -86,14 +87,14 @@ Si algo falta o es ambiguo: **preguntar al dueño. No inventar montos, tamaños 
 ## Datos y reglas (fase 3)
 
 - Con el emulador encendido, cargue el menú inicial con `npx tsx --env-file=.env.development scripts/seed-catalog.ts`. Para un proyecto real, `npm run catalogo:cargar -- ID_DEL_PROYECTO` usa las credenciales de `.env.local`. Es una carga manual. Repetirla solo crea documentos faltantes y conserva los conteos y precios editados.
-- Los 30 productos empiezan en cero. En licores, `stock` se expresa en ml y la botella inicial es de 1000 ml. Los campos `smallMl` y `largeMl` quedan pendientes de medición. Los costos privados en `productCosts` indican la base (caja, botella o unidad). Un costo pendiente es `null`.
+- Los 30 productos empiezan en cero. Los costos privados en `productCosts` indican la base (caja, botella o unidad). Un costo pendiente es `null`.
 - El día de trabajo corta a medianoche en `America/Costa_Rica`. Las colecciones de movimientos se crean con la primera operación. Los índices cubren productos por categoría y nombre, cuentas por estado y apertura, y movimientos del libro por tipo y día de trabajo.
 
 ## Inventario (fase 4)
 
 - Inventario lee `products` y `productCosts` en tiempo real. En desarrollo, Next.js comparte la dirección local de `FIRESTORE_EMULATOR_HOST` con el navegador para conectarlo al emulador. El catálogo sigue siendo una carga manual.
-- `POST /api/products` crea un producto y `PATCH /api/products/[id]` ajusta existencias, precios, costos y medidas de la botella y los tragos. Ambas rutas exigen administrador activo y registran la operación en `auditLog` en la misma transacción.
-- Enter o salir del campo guarda el conteo y el precio. Escape cancela la edición. El conteo físico se valida contra las existencias que estaban visibles al comenzar la edición. En licores se pueden ingresar fracciones de botella, guardadas al mililitro más cercano.
+- `POST /api/products` crea un producto y `PATCH /api/products/[id]` ajusta existencias, precios y costos, y registra la botella terminada. Ambas rutas exigen administrador activo y registran la operación en `auditLog` en la misma transacción.
+- Enter o salir del campo guarda el conteo y el precio. Escape cancela la edición. El conteo físico se valida contra las existencias que estaban visibles al comenzar la edición. Los licores se cuentan en botellas enteras.
 
 ## Concurrencia
 

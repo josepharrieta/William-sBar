@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { FieldValue, type Transaction } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Transaction } from "firebase-admin/firestore";
 import { costBasis, productSchema, type ChangeProduct, type CreateProduct, type Product } from "@/lib/inventory";
 import { getDb } from "./firebase-admin";
 import { HttpError } from "./http";
 import { assertActiveAdmin } from "./users";
+import { getWorkClock } from "./work-day";
 
 async function mutateProduct(
   uid: string,
@@ -83,10 +84,21 @@ export function changeProduct(uid: string, id: string, change: ChangeProduct) {
           tx.update(ref, "smallPrice" in change ? { smallPrice: change.smallPrice } : { largePrice: change.largePrice });
         }
         break;
-      case "details":
-        if (product.stockUnit !== "ml") throw new HttpError(400, "Solo los licores se miden en ml.");
-        tx.update(ref, { bottleMl: change.bottleMl, smallMl: change.smallMl, largeMl: change.largeMl });
+      case "finish": {
+        if (product.stockUnit !== "ml") throw new HttpError(400, "Solo los licores se llevan por botella.");
+        if (product.stock <= 0) throw new HttpError(409, "Agotado");
+        const [settings, costDoc] = await tx.getAll(db.doc("settings/app"), db.doc("productCosts/" + id));
+        const cost: unknown = costDoc?.get("cost");
+        const at = Timestamp.now();
+        tx.update(ref, { stock: Math.max(0, product.stock - product.bottleMl) });
+        // El costo completo de la botella entra a Ganancias hoy; sin costo queda marcado como pendiente.
+        tx.create(db.collection("ledger").doc(), {
+          type: "bottle", category: product.category, productId: id, productName: product.name,
+          cost: typeof cost === "number" && Number.isSafeInteger(cost) && cost >= 0 ? cost : null,
+          actor: uid, at, workDay: getWorkClock(at.toDate(), settings?.get("cutoffTime")).workDay,
+        });
         break;
+      }
       case "cost":
         break;
     }

@@ -11,10 +11,12 @@ const crc = new Intl.NumberFormat("es-CR");
 export const money = (amount: number) => "₡" + crc.format(amount);
 const row = "display:flex;flex-wrap:wrap;";
 
+// Licores: un trago no rebaja la botella, solo exige que quede alguna; se muestra cuántas hay.
 function available(product: Product, variant: Variant) {
   const serving = portion(product, variant);
-  const stock = serving?.stockUsed;
-  return stock && product.stock >= stock ? Math.floor(product.stock / stock) : 0;
+  if (!serving) return 0;
+  if (product.stockUnit === "ml") return Math.ceil(product.stock / product.bottleMl);
+  return product.stock >= serving.stockUsed ? Math.floor(product.stock / serving.stockUsed) : 0;
 }
 
 export function AccountMenu({ products, locked, onAction }: {
@@ -45,7 +47,8 @@ export function AccountMenu({ products, locked, onAction }: {
         const serving = portion(product, variant);
         if (!serving) return null;
         const count = available(product, variant);
-        const status = count ? count + " disp." : product.stock > 0 && serving.stockUsed === null ? "Trago sin configurar" : "Agotado";
+        const unit = product.stockUnit === "ml" ? (count === 1 ? " botella" : " botellas") : " disp.";
+        const status = count ? count + unit : "Agotado";
         return <button key={product.id + "-" + variant} className={"pick " + motion}
           style={{ animationDelay: Math.min(index, 14) * 0.03 + "s" }}
           disabled={locked || !count} onClick={() => onAction({ action: "add", productId: product.id, variant })}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { stockCount, stockStatus, units, type InventoryChange, type Product } from "@/lib/inventory";
 import { s } from "@/lib/style";
 import { NumberField } from "./NumberField";
@@ -21,21 +21,9 @@ export function InventoryCard({ product, cost, disabled, anim, index, error, onC
   const step = product.stockUnit === "ml" ? product.bottleMl : 1;
   const boxes = product.stockUnit === "unit" && product.unitsPerBox > 1 ? product.unitsPerBox : 0;
   const observed = useRef({ stock: product.stock, bottleMl: step });
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const liquor = product.stockUnit === "ml";
   const count = Number(stockCount(product).toFixed(3));
-
-  function saveDetails(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const number = (key: string) => {
-      const value = fields.get(key);
-      return value === null || value === "" ? null : Number(value);
-    };
-    onChange({
-      action: "details", bottleMl: Number(fields.get("bottleMl")), smallMl: number("smallMl"),
-      largeMl: number("largeMl"), cost: number("cost"),
-    });
-  }
 
   return (
     <article aria-label={product.name} className={"glass lift " + anim}
@@ -50,12 +38,12 @@ export function InventoryCard({ product, cost, disabled, anim, index, error, onC
       <div style={s("display:flex;flex-wrap:wrap;align-items:baseline;gap:10px")} onFocus={() => {
         observed.current = { stock: product.stock, bottleMl: step };
       }}>
-        <NumberField count label="Conteo total" value={count} fractional={liquor} disabled={disabled}
+        <NumberField count label="Conteo total" value={count} disabled={disabled}
           onSave={value => {
             if (value === null) return;
             const initial = observed.current;
             onChange({
-              action: "count", stock: liquor ? Math.round(value * initial.bottleMl) : value,
+              action: "count", stock: liquor ? value * initial.bottleMl : value,
               expectedStock: initial.stock, expectedBottleMl: liquor ? initial.bottleMl : undefined,
             });
           }} />
@@ -70,6 +58,13 @@ export function InventoryCard({ product, cost, disabled, anim, index, error, onC
         <button className="btn btn-sq" aria-label={liquor ? "Sumar una botella" : "Sumar una unidad"}
           disabled={disabled} onClick={() => onChange({ action: "add", amount: 1 })}>+</button>
         {boxes > 0 && <button className="btn" disabled={disabled} onClick={() => onChange({ action: "add", amount: "box" })}>+ 1 caja</button>}
+        {liquor && <button className="btn" disabled={disabled || product.stock <= 0} onBlur={() => setConfirmFinish(false)}
+          onClick={() => {
+            // dos toques: suma el costo a Ganancias y no se puede deshacer
+            if (!confirmFinish) return setConfirmFinish(true);
+            setConfirmFinish(false);
+            onChange({ action: "finish" });
+          }}>{confirmFinish ? "Confirmar: terminada" : "Botella terminada"}</button>}
       </div>
       {liquor ? <>
         <NumberField label="Precio pequeño ₡" value={product.smallPrice} disabled={disabled}
@@ -79,18 +74,11 @@ export function InventoryCard({ product, cost, disabled, anim, index, error, onC
       </> : <NumberField label="Precio ₡" value={product.price} disabled={disabled}
         onSave={value => value !== null && onChange({ action: "price", price: value })} />}
       <details>
-        <summary className="muted">{liquor ? "Botella, tragos y costo" : "Costo de compra"}</summary>
-        {liquor ? <form onSubmit={saveDetails} key={[product.bottleMl, product.smallMl, product.largeMl, cost?.cost].join(":")}
-          style={s("display:grid;gap:10px;margin-top:10px")}>
-          <label className="lbl">Botella (ml)<input className="inp" name="bottleMl" type="number" min={1} required defaultValue={product.bottleMl} disabled={disabled} /></label>
-          <label className="lbl">Trago pequeño (ml)<input className="inp" name="smallMl" type="number" min={1} defaultValue={product.smallMl ?? ""} disabled={disabled} /></label>
-          <label className="lbl">Trago grande (ml)<input className="inp" name="largeMl" type="number" min={1} defaultValue={product.largeMl ?? ""} disabled={disabled} /></label>
-          <label className="lbl">{costLabel.bottle}<input className="inp" name="cost" type="number" min={0} defaultValue={cost?.cost ?? ""} disabled={disabled} /></label>
-          <button className="btn" disabled={disabled}>Guardar</button>
-        </form> : <div style={s("margin-top:10px")}>
-          <NumberField label={costLabel[cost?.basis ?? (product.category === "Comidas" ? "unit" : "box")]}
+        <summary className="muted">Costo de compra</summary>
+        <div style={s("margin-top:10px")}>
+          <NumberField label={costLabel[cost?.basis ?? (liquor ? "bottle" : product.category === "Comidas" ? "unit" : "box")]}
             value={cost?.cost ?? null} disabled={disabled} optional onSave={cost => onChange({ action: "cost", cost })} />
-        </div>}
+        </div>
       </details>
       {error && <div role="alert">{error}</div>}
     </article>

@@ -14,6 +14,7 @@ test("dos empleados intentan vender la última unidad y solo se anota una", asyn
   }
   await seedCatalog(getDb());
   await getDb().doc("products/pilsen").update({ stock: 1 });
+  await getDb().doc("products/cacique").update({ stock: 2000 });
   const other = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: "reduce" });
   try {
     const second = await other.newPage();
@@ -27,6 +28,8 @@ test("dos empleados intentan vender la última unidad y solo se anota una", asyn
       await tab.getByRole("button", { name: "Agregar", exact: true }).click();
       await expect(tab.getByRole("heading", { name })).toBeVisible();
       await expect(tab.getByRole("button", { name: /^Pilsen / })).toBeEnabled();
+      await expect(tab.getByRole("button", { name: /^Cacique pequeño .*2 botellas/ })).toBeEnabled();
+      await expect(tab.getByRole("button", { name: /^Tequila grande .*Agotado/ })).toBeDisabled();
     }));
     await expect(page.getByRole("button", { name: /^Mesa de Juan/ })).toBeVisible();
     await other.setOffline(true);

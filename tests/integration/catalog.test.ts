@@ -18,7 +18,8 @@ it("carga el menú del prototipo en cero y conserva los cambios al repetir la ca
     expect(p.get("active")).toBe(true);
     expect(p.get("cost")).toBeUndefined();
   }
-  expect((await db.doc("products/cacique").get()).data()).toMatchObject({ smallPrice: 1500, largePrice: 2000, bottleMl: 1000, smallMl: null, largeMl: null });
+  expect((await db.doc("products/cacique").get()).data()).toMatchObject({ smallPrice: 1500, largePrice: 2000, bottleMl: 1000 });
+  expect((await db.doc("products/cacique").get()).data()).not.toHaveProperty("smallMl");
   expect((await db.doc("settings/app").get()).data()).toMatchObject({ cutoffTime: "00:00", timeZone: "America/Costa_Rica" });
   expect((await db.doc("productCosts/imperial").get()).get("cost")).toBe(20000);
   await db.doc("products/imperial").update({ stock: 12, price: 1400 });

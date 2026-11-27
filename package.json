@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run tests/unit",
     "test:integration": "firebase emulators:exec --only firestore,auth --project demo-williams-bar \"vitest run tests/integration\"",
-    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-williams-bar \"playwright test\"",
+    "test:e2e": "node -e \"require('fs').rmSync('.next/dev',{recursive:true,force:true})\" && firebase emulators:exec --only auth,firestore --project demo-williams-bar \"playwright test\"",
     "test": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run test:e2e",
     "design:css": "node scripts/gen-css.mjs",
     "admin:crear": "tsx scripts/create-admin.ts",
