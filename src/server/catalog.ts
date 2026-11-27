@@ -19,7 +19,7 @@ export async function seedCatalog(db: Firestore) {
       const food = category === "Comidas";
       const liquor = category === "Licores";
       const portion = liquor
-        ? { stockUnit: "ml", bottleMl: 1000, smallMl: null, largeMl: null, smallPrice: 1500, largePrice: 2000 }
+        ? { stockUnit: "ml", bottleMl: 1000, smallPrice: 1500, largePrice: 2000 }
         : { stockUnit: "unit", unitsPerBox: food ? 1 : 24, price: beer ? 1300 : food ? 2000 : 1000 };
       entries.push([db.doc("products/" + id), { name, category, stock: 0, active: true, ...portion }]);
       entries.push([db.doc("productCosts/" + id), { basis: liquor ? "bottle" : food ? "unit" : "box", cost: beer ? 20000 : null }]);

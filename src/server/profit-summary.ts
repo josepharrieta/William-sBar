@@ -3,7 +3,7 @@ import { fixedKeys, type Extra, type Fixed, type Payment, type Period, type Prof
 
 export type LedgerRow = (Payment & { type: "payment" }) | {
   id: string;
-  type: "sale";
+  type: "sale" | "bottle";
   workDay: string;
   category: Category;
   cost: number | null;
@@ -24,7 +24,7 @@ function cents(amount: number) {
 
 type Movements = {
   payments: Payment[];
-  sales: Extract<LedgerRow, { type: "sale" }>[];
+  sales: Exclude<LedgerRow, { type: "payment" }>[];
   shifts: ProfitSummary["shifts"];
   extras: Extra[];
 };

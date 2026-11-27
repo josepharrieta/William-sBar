@@ -59,8 +59,9 @@ export function balance(account: Pick<AccountData<unknown>, "total" | "paid">) {
 
 export function portion(product: Product, choice: Variant) {
   if (product.stockUnit === "unit") return choice === "unit" ? { price: product.price, stockUsed: 1 } : null;
-  if (choice === "small") return { price: product.smallPrice, stockUsed: product.smallMl };
-  if (choice === "large") return { price: product.largePrice, stockUsed: product.largeMl };
+  // Un trago no rebaja botellas: se descuentan con "Botella terminada" en Inventario.
+  if (choice === "small") return { price: product.smallPrice, stockUsed: 0 };
+  if (choice === "large") return { price: product.largePrice, stockUsed: 0 };
   return null;
 }
 

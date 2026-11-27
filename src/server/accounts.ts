@@ -66,9 +66,9 @@ export function openAccount(uid: string, input: OpenAccount) {
   });
 }
 
-function costFor(product: Product, stockUsed: number, cost: unknown): number | null {
+function costFor(product: Product, cost: unknown): number | null {
+  if (product.stockUnit === "ml") return 0; // el costo del licor se carga al terminar la botella
   if (typeof cost !== "number" || !Number.isSafeInteger(cost) || cost < 0) return null;
-  if (product.stockUnit === "ml") return cost * (stockUsed / product.bottleMl);
   return product.category === "Comidas" ? cost : cost / product.unitsPerBox;
 }
 
@@ -87,8 +87,7 @@ async function addItem(ctx: AccountContext, change: Extract<AccountChange, { act
   const product = { id: change.productId, ...parsed.data };
   const serving = portion(product, change.variant);
   if (!serving) throw new HttpError(400, "Seleccione un tamaño de trago válido.");
-  if (serving.stockUsed === null) throw new HttpError(409, "Falta configurar los ml del trago.");
-  if (product.stock < serving.stockUsed) throw new HttpError(409, "Agotado");
+  if (product.stock <= 0 || product.stock < serving.stockUsed) throw new HttpError(409, "Agotado");
   const total = ctx.account.total + serving.price;
   if (!Number.isSafeInteger(total)) throw new HttpError(409, "El consumo supera el límite de la cuenta.");
 
@@ -102,7 +101,7 @@ async function addItem(ctx: AccountContext, change: Extract<AccountChange, { act
   ctx.tx.update(ctx.ref, { total, count: ctx.account.count + 1 });
   ledger(ctx, ref.id, {
     type: "sale", itemId: ref.id, productId: product.id, category: product.category, variant: change.variant,
-    amount: serving.price, cost: costFor(product, serving.stockUsed, costDoc?.get("cost")),
+    amount: serving.price, cost: costFor(product, costDoc?.get("cost")),
   });
 }
 

@@ -4,17 +4,19 @@ import { POST } from "@/app/api/products/route";
 import { PATCH } from "@/app/api/products/[id]/route";
 import { seedCatalog } from "@/server/catalog";
 import { getDb } from "@/server/firebase-admin";
+import { readProfits } from "@/server/profits";
 import { createUser } from "@/server/users";
 import { resetEmulators, signIn } from "../helpers/emulator";
 
 let admin: string;
+let adminId: string;
 let employee: string;
 const password = "clave-segura";
 const db = getDb();
 
 beforeAll(async () => {
   await resetEmulators();
-  await createUser({ name: "Admin", username: "admin", password, role: "admin" }, null);
+  adminId = (await createUser({ name: "Admin", username: "admin", password, role: "admin" }, null)).uid;
   await createUser({ name: "Ana", username: "ana", password, role: "empleado" }, null);
   admin = await signIn("admin", password);
   employee = await signIn("ana", password);
@@ -52,14 +54,50 @@ it("suma una unidad y una caja concurrentemente, deduplica y protege conteos des
   expect((await db.collection("auditLog").where("target", "==", "pilsen").get()).size).toBe(4);
 });
 
-it("guarda licores en ml y separa costos y precios", async () => {
+const bottles = () => db.collection("ledger").where("type", "==", "bottle").get();
+
+it("licores: precio y costo por botella; ya no se configuran mililitros", async () => {
   expect((await patch("cacique", { action: "add", amount: 1 })).status).toBe(200);
   expect((await patch("cacique", { action: "price", smallPrice: 1600 })).status).toBe(200);
-  expect((await patch("cacique", { action: "details", bottleMl: 750, smallMl: 50, largeMl: 30, cost: 8900 })).status).toBe(400);
-  expect((await patch("cacique", { action: "details", bottleMl: 750, smallMl: 30, largeMl: 50, cost: 8900 })).status).toBe(200);
-  expect((await db.doc("products/cacique").get()).data()).toMatchObject({ stock: 1000, bottleMl: 750, smallMl: 30, largeMl: 50, smallPrice: 1600, largePrice: 2000 });
+  expect((await patch("cacique", { action: "cost", cost: 8900 })).status).toBe(200);
+  expect((await patch("cacique", { action: "details", bottleMl: 750, smallMl: 30, largeMl: 50, cost: 1 })).status).toBe(400);
+  expect((await db.doc("products/cacique").get()).data()).toMatchObject({ stock: 1000, smallPrice: 1600, largePrice: 2000 });
   expect((await db.doc("products/cacique").get()).get("cost")).toBeUndefined();
   expect((await db.doc("productCosts/cacique").get()).data()).toEqual({ basis: "bottle", cost: 8900 });
+});
+
+it("botella terminada: rebaja una, suma su costo a Ganancias una sola vez y no baja de cero", async () => {
+  for (const amount of [1, 1, 1, -1]) expect((await patch("tequila", { action: "add", amount })).status).toBe(200);
+  expect((await patch("tequila", { action: "cost", cost: 9000 })).status).toBe(200);
+  expect((await bottles()).size).toBe(0); // corregir el conteo no es gasto
+
+  const requestId = randomUUID();
+  expect((await patch("tequila", { action: "finish", requestId })).status).toBe(200);
+  expect((await patch("tequila", { action: "finish", requestId })).status).toBe(200); // reintento
+  expect((await db.doc("products/tequila").get()).get("stock")).toBe(1000);
+  const rows = (await bottles()).docs.map(d => d.data());
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ type: "bottle", category: "Licores", productId: "tequila", cost: 9000, actor: adminId });
+  expect(rows[0]!.workDay).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+
+  const profits = await readProfits(adminId, { period: "day" });
+  expect(profits.costs.Licores).toBe(9000);
+  expect(profits.missingCost).toBe(0);
+
+  expect((await patch("tequila", { action: "finish" })).status).toBe(200);
+  const empty = await patch("tequila", { action: "finish" });
+  expect(empty.status).toBe(409);
+  expect(await empty.json()).toEqual({ error: "Agotado" });
+});
+
+it("botella terminada: solo administrador y solo licores; sin costo queda marcado como pendiente", async () => {
+  expect((await patch("ron", { action: "add", amount: 1 })).status).toBe(200);
+  expect((await patch("ron", { action: "finish" }, employee)).status).toBe(403);
+  expect((await patch("imperial", { action: "finish" })).status).toBe(400);
+  expect((await patch("ron", { action: "finish" })).status).toBe(200);
+  const row = (await bottles()).docs.find(d => d.get("productId") === "ron");
+  expect(row?.get("cost")).toBeNull();
+  expect((await readProfits(adminId, { period: "day" })).missingCost).toBe(1);
 });
 
 it("crea un producto y su costo en la misma operación", async () => {

@@ -85,27 +85,27 @@ it("dos empleados piden la última unidad y exactamente uno puede anotarla", { t
   expect((await db.collection("ledger").where("accountId", "==", id).get()).docs[0]?.data()).toMatchObject({ type: "sale", amount: 1300, cost: 20000 / 24 });
 });
 
-it("cada trago consume sus ml y quitarlo devuelve la medida y revierte el costo originales", async () => {
+it("los tragos no rebajan botellas ni cargan costo, y sin botellas no se venden", async () => {
   const id = await open("Licor");
   const liquor = db.doc("products/cacique");
-  await liquor.update({ stock: 1000 });
-  expect((await change(id, { action: "add", productId: "cacique", variant: "small" })).status).toBe(409);
-  await liquor.update({ smallMl: 30, largeMl: 50 });
+  const drink = (variant: string) => ({ action: "add", productId: "cacique", variant });
+  const empty = await change(id, drink("small"));
+  expect(empty.status).toBe(409);
+  expect(await empty.json()).toEqual({ error: "Agotado" });
+
+  await liquor.update({ stock: 2000 }); // 2 botellas
   await db.doc("productCosts/cacique").update({ cost: 9000 });
-  expect((await change(id, { action: "add", productId: "cacique", variant: "large" })).status).toBe(200);
+  expect((await change(id, drink("large"))).status).toBe(200);
   const item = await itemId(id);
-  expect((await liquor.get()).get("stock")).toBe(950);
-  await liquor.update({ largeMl: 60, largePrice: 2200 });
-  await db.doc("productCosts/cacique").update({ cost: 12000 });
-  expect((await account(id).get()).get("total")).toBe(2000);
+  expect((await change(id, drink("small"))).status).toBe(200);
+  expect((await liquor.get()).get("stock")).toBe(2000);
+  expect((await account(id).get()).data()).toMatchObject({ total: 3500, count: 2 });
+
   expect((await change(id, { action: "remove", itemId: item })).status).toBe(200);
-  expect((await change(id, { action: "remove", itemId: item })).status).toBe(409);
-  expect((await liquor.get()).get("stock")).toBe(1000);
+  expect((await liquor.get()).get("stock")).toBe(2000);
   const ledger = await db.collection("ledger").where("accountId", "==", id).get();
-  expect(ledger.docs.map(d => d.get("cost")).sort((a, b) => a - b)).toEqual([-450, 450]);
-  expect((await account(id).get()).data()).toMatchObject({ total: 0, count: 0 });
-  expect((await change(id, { action: "add", productId: "cacique", variant: "small" })).status).toBe(200);
-  expect((await liquor.get()).get("stock")).toBe(970);
+  expect(ledger.docs.map(d => d.get("amount")).sort((a, b) => a - b)).toEqual([-2000, 1500, 2000]);
+  expect(ledger.docs.every(d => d.get("cost") === 0)).toBe(true); // el costo llega con "Botella terminada"
 });
 
 it("impide cobrar de más en dos sesiones y cerrar cobra solo el pendiente", { timeout: 40000 }, async () => {

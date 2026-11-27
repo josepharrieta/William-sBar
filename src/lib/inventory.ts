@@ -7,11 +7,6 @@ const positive = z.int().positive({ error: "Ingrese un número entero mayor a ce
 const requestId = z.uuid();
 const name = z.string().trim().min(1, "Escriba el nombre del producto.").max(100);
 const cost = quantity.nullable();
-const measures = {
-  bottleMl: positive,
-  smallMl: positive.nullable(),
-  largeMl: positive.nullable(),
-};
 
 const productFields = { name, stock: quantity, active: z.boolean() };
 const unitFields = {
@@ -19,9 +14,11 @@ const unitFields = {
   unitsPerBox: positive,
   price: quantity,
 };
+// Los licores se llevan por botella. Por dentro las existencias siguen en ml (botellas × bottleMl)
+// para no migrar datos; la pantalla solo habla de botellas.
 const liquorFields = {
   category: z.literal("Licores"),
-  ...measures,
+  bottleMl: positive,
   smallPrice: quantity,
   largePrice: quantity,
 };
@@ -33,15 +30,9 @@ export const productSchema = z.discriminatedUnion("category", [
 export type Product = z.infer<typeof productSchema> & { id: string };
 export type Category = Product["category"];
 
-const validMeasures = ({ bottleMl, smallMl, largeMl }: MeasureInput) =>
-  (smallMl ?? 0) <= bottleMl && (largeMl ?? 0) <= bottleMl && (smallMl === null || largeMl === null || smallMl < largeMl);
-
-type MeasureInput = { bottleMl: number; smallMl: number | null; largeMl: number | null };
-const measureError = "El trago pequeño debe ser menor que el grande y ambos deben caber en la botella.";
-
 export const createProductSchema = z.discriminatedUnion("category", [
   z.strictObject({ requestId, name, stock: quantity, cost, ...unitFields }),
-  z.strictObject({ requestId, name, stock: quantity, cost, ...liquorFields }).refine(validMeasures, measureError),
+  z.strictObject({ requestId, name, stock: quantity, cost, ...liquorFields }),
 ]);
 
 export const changeProductSchema = z.union([
@@ -51,7 +42,7 @@ export const changeProductSchema = z.union([
   z.strictObject({ requestId, action: z.literal("price"), smallPrice: quantity }),
   z.strictObject({ requestId, action: z.literal("price"), largePrice: quantity }),
   z.strictObject({ requestId, action: z.literal("cost"), cost }),
-  z.strictObject({ requestId, action: z.literal("details"), cost, ...measures }).refine(validMeasures, measureError),
+  z.strictObject({ requestId, action: z.literal("finish") }),
 ]);
 
 export type CreateProduct = z.infer<typeof createProductSchema>;
